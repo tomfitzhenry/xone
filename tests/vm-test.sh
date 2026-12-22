@@ -75,3 +75,26 @@ assert_not is_loaded mt76x2u
 run_logged /tmp/uninstall.log ./uninstall.sh --no-firmware
 test -z "$(dkms status xone)"
 test ! -e /etc/modprobe.d/xone-blacklist.conf
+
+# 4. make load / make unload switches cleanly between default and XONE_WIRED=0.
+modprobe -a xpad cfg80211 snd-pcm hid ecdh_generic
+run_logged /tmp/make-default.log bash -c 'make && make load'
+is_loaded xone_gip
+is_loaded xone_dongle
+is_loaded xone_wired
+assert_not is_loaded xpad
+
+run_logged /tmp/make-dongle.log bash -c 'make XONE_WIRED=0 && make load'
+is_loaded xone_gip
+is_loaded xone_dongle
+assert_not is_loaded xone_wired
+
+modprobe xpad
+run_logged /tmp/make-dongle-reload.log make load
+is_loaded xpad
+is_loaded xone_dongle
+assert_not is_loaded xone_wired
+
+run_logged /tmp/make-clean-unload.log bash -c 'make clean && make unload'
+assert_not grep -q '^xone_' /proc/modules
+is_loaded xpad
